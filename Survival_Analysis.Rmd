@@ -75,7 +75,64 @@ tbl_regression(cox_lung, exp = T) #return hazard ration for interpretability
 ```
 
 ```{r iceplant data}
-
+iceplant <- read.csv("census_rseminar.csv") %>%
+  mutate(Species = factor(Species, levels = c("OPEN", "ERPA", "ARCA", "ISME"))) # make sure open is baseline
+head(iceplant) # lots of stuff we don't care about...for now we will look at time_alive, event, and species
 ```
 
+```{r iceplant survival}
+
+
+iceplant_surv <- Surv(time = iceplant$time_alive, event = iceplant$event) 
+
+m1 <- coxph(iceplant_surv ~ Species + frailty(Block_Name), data = iceplant)
+summary(m1)
+
+tbl_regression(m1, exponentiate = T) # this is new to me but currently ignores R.E., probably a way to include them...
+#or
+exp(coef(m1)) #gamma coefs. are random effects
+
+coef_dat <- broom::tidy(m1, exponentiate = TRUE, conf.int = TRUE)  %>%
+  mutate(term = case_when(term == "SpeciesARCA" ~ "Artemisia californica", 
+                             term == "SpeciesERPA" ~ "Eriogonum parvifolium",
+                             term == "SpeciesISME" ~ "Isocoma menzeisii", T ~ term)) %>%
+  filter(term != "frailty(Block_Name)")
+
+speciesHR <- ggplot(coef_dat,aes(x = estimate,y = term)) +
+  geom_point(size = 3) +
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), width = 0.15) +
+  geom_vline(xintercept = 1, linetype = "dashed")  +
+  labs(x = "Hazard ratio", y = NULL) +
+  theme_classic()
+speciesHR
+
+
+# survival curves
+
+#first everything together... hard to see
+species_fit <- survfit2(Surv(time_alive, event) ~ Species, data = iceplant)
+
+ggsurvfit(species_fit) + add_confidence_interval() + add_risktable() + scale_color_manual(values = c("grey", "forestgreen", "pink", "lightblue")) + scale_fill_manual(values = c("grey", "forestgreen", "pink", "lightblue")) #ugly plot
+
+#separate them for visual clarity...
+iceplant_arca <- iceplant %>%
+  filter(Species == "ARCA" | Species == "OPEN")
+iceplant_erpa <- iceplant %>%
+  filter(Species == "ERPA" | Species == "OPEN")
+iceplant_isme <- iceplant %>%
+  filter(Species == "ISME" | Species == "OPEN")
+
+species_fit_arca <- survfit(Surv(time_alive, event) ~ Species, data = iceplant_arca)
+species_fit_erpa <- survfit(Surv(time_alive, event) ~ Species, data = iceplant_erpa)
+species_fit_isme <- survfit(Surv(time_alive, event) ~ Species, data = iceplant_isme)
+
+erpa <- ggsurvfit(species_fit_erpa) + add_confidence_interval() + add_risktable() + scale_color_manual(values = c("grey", "forestgreen")) + scale_fill_manual(values = c("grey", "forestgreen"))
+arca <- ggsurvfit(species_fit_arca) + add_confidence_interval() + add_risktable() + scale_color_manual(values = c("grey", "pink")) + scale_fill_manual(values = c("grey", "pink"))
+isme <- ggsurvfit(species_fit_isme) + add_confidence_interval() + add_risktable() + scale_color_manual(values = c("grey", "lightblue")) + scale_fill_manual(values = c("grey", "lightblue"))
+
+surv_fig_comb <- ggpubr::ggarrange(erpa, arca, isme, nrow = 3, legend = "right")
+surv_fig_comb
+
+
+```
 
