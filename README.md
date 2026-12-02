@@ -1,7 +1,7 @@
 # f26_w10_survival_analysis
 This repository contains a walkthrough of survival analysis in R with real ecological data.
 
-#Zabor Survival Analysis Tutorial: https://www.emilyzabor.com/survival-analysis-in-r.html
+# Zabor Survival Analysis Tutorial: https://www.emilyzabor.com/survival-analysis-in-r.html
 
 She includes other sources for more info: 
 
