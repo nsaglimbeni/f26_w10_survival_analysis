@@ -1,0 +1,81 @@
+---
+title: "Survival_Analysis"
+author: "Nick Saglimbeni"
+date: "2026-12-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r load packages}
+#install.packages("survival")
+library(survival) # for analysis and models 
+#install.packages("ggsurvfit")
+library(ggsurvfit) # for visualizations
+#install.packages("gtsummary")
+library(gtsummary) # for results
+
+library(tidyverse) #we will use lubridate and ggplot2
+```
+
+```{r lung data}
+head(lung) 
+#sex: 1 = male, 2 = female
+#status: 1 = no death, 2 = death
+#time: observed days 
+
+#we need status as 0 and 1
+view(lung)
+lung <- lung %>%
+  mutate(status = case_when(status == 1 ~ 0, status == 2 ~ 1, T ~ status)) #not the most elegant code for this case but what I always use
+```
+
+```{r lung cancer survival}
+survival::Surv(lung$time, lung$status) # + means censored b/c event = 0
+
+s1 <- survival::survfit(Surv(time, status) ~ 1, data = lung)
+str(s1) #time and surv - aka estimate - are what we care about mostly
+
+ggsurvfit(s1) #overview of survival probability for lung cancer patients
+
+ggsurvfit(s1) + add_confidence_interval()
+
+ggsurvfit(s1) + add_confidence_interval() + add_risktable()
+
+summary(s1, times = 365) # can extract key timepoints
+
+#41 percent survival probability 
+#uncensored estimate = 47 percent... (1 - 121/228) x 100
+
+tbl_survfit(s1, times = c(100, 200, 500)) #gtsummary lets us export clean tables of key dates
+
+s1 # can look directly at median
+
+#again censoring is important when looking at median survival time
+#with censoring median = 310, without median = 226
+
+
+#how does sex affect survival? use survdiff
+s2 <- survival::survdiff(Surv(time, status) ~ sex, data = lung)
+s2
+
+#cox model
+cox_lung <- coxph(Surv(time, status) ~ sex + age, data = lung)
+cox_lung
+
+tbl_regression(cox_lung)
+
+tbl_regression(cox_lung, exp = T) #return hazard ration for interpretability
+
+#HR interpretation...
+#females are lower risk than males b/c HR < 1
+#higher age marginally increases risk...here baseline age is youngest patient I think...
+```
+
+```{r iceplant data}
+
+```
+
+
